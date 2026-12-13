@@ -1246,9 +1246,9 @@
     window.addEventListener('DOMContentLoaded', checkCookies);
   </script>
 
-  <!-- Yandex.Metrika Counter & Conversion Goals -->
+  <!-- Click Tracking (Server-side /track/* + optional Yandex.Metrika) -->
   <script type="text/javascript">
-    // Чтобы включить сбор статистики, укажите ваш номер счетчика из https://metrika.yandex.ru
+    // Опционально: укажите ваш номер счетчика из https://metrika.yandex.ru
     window.YM_ID = window.YM_ID || null;
 
     if (window.YM_ID) {
@@ -1266,37 +1266,53 @@
       });
     }
 
-    // Автоматическая фиксация целевых действий (скачивания, Telegram, Донаты)
-    document.addEventListener("DOMContentLoaded", function() {
-      document.querySelectorAll("a[href*='RusEn_Setup']").forEach(function(btn) {
-        btn.addEventListener("click", function() {
-          if (window.YM_ID && typeof ym !== "undefined") {
-            ym(window.YM_ID, "reachGoal", "download_installer");
+    (function() {
+      var TRACK_RULES = [
+        { match: "RusEn_Setup", event: "download_installer" },
+        { match: "RusEn_Update", event: "download_patch" },
+        { match: "drive.google.com/drive/folders", event: "download_gdrive_folder" },
+        { match: "14vf_5_SnycaPVijoIcCSeZRW-KYM8_wQ", event: "download_gdrive_patch" },
+        { match: "drive.google.com", event: "download_gdrive_setup" },
+        { match: "t.me/", event: "open_telegram" },
+        { match: "github.com/prorokusa/RusEn-App", event: "open_github" }
+      ];
+
+      function resolveEvent(href) {
+        if (!href) return null;
+        for (var i = 0; i < TRACK_RULES.length; i++) {
+          if (href.indexOf(TRACK_RULES[i].match) !== -1) {
+            return TRACK_RULES[i].event;
           }
-        });
-      });
-      document.querySelectorAll("a[href*='RusEn_Update']").forEach(function(btn) {
-        btn.addEventListener("click", function() {
-          if (window.YM_ID && typeof ym !== "undefined") {
-            ym(window.YM_ID, "reachGoal", "download_patch");
-          }
-        });
-      });
-      document.querySelectorAll("a[href*='drive.google.com']").forEach(function(btn) {
-        btn.addEventListener("click", function() {
-          if (window.YM_ID && typeof ym !== "undefined") {
-            ym(window.YM_ID, "reachGoal", "download_gdrive");
-          }
-        });
-      });
-      document.querySelectorAll("a[href*='t.me']").forEach(function(btn) {
-        btn.addEventListener("click", function() {
-          if (window.YM_ID && typeof ym !== "undefined") {
-            ym(window.YM_ID, "reachGoal", "open_telegram");
-          }
-        });
-      });
-    });
+        }
+        return null;
+      }
+
+      function trackEvent(eventName) {
+        try {
+          fetch("/track/" + encodeURIComponent(eventName), {
+            method: "GET",
+            keepalive: true,
+            cache: "no-store"
+          }).catch(function() {});
+        } catch (e) {}
+
+        if (window.YM_ID && typeof ym !== "undefined") {
+          var ymGoal = eventName.indexOf("download_gdrive") === 0 ? "download_gdrive" : eventName;
+          ym(window.YM_ID, "reachGoal", ymGoal);
+        }
+      }
+
+      function handlePointer(e) {
+        if (e.type === "auxclick" && e.button !== 1) return;
+        var link = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+        if (!link) return;
+        var eventName = resolveEvent(link.getAttribute("href"));
+        if (eventName) trackEvent(eventName);
+      }
+
+      document.addEventListener("click", handlePointer);
+      document.addEventListener("auxclick", handlePointer);
+    })();
   </script>
 </body>
 </html>
